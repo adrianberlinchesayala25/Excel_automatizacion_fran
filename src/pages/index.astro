@@ -260,7 +260,11 @@ import Layout from '../layouts/Layout.astro';
 			link.click();
 			window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 			dialog?.close();
-			notify('La factura Excel se ha descargado.', 'success');
+			const backupStatus = response.headers.get('X-Backup-Status');
+			const backupMessage = decodeURIComponent(response.headers.get('X-Backup-Message') ?? '');
+			if (backupStatus === 'ok') notify(`Factura descargada y guardada en Google Drive: ${backupMessage}`, 'success');
+			else if (backupStatus === 'error') notify(`La factura se ha descargado, pero NO se ha guardado en Google Drive. ${backupMessage}`, 'error');
+			else notify('La factura Excel se ha descargado.', 'success');
 		} catch (error) {
 			dialog?.close();
 			notify(error instanceof Error ? error.message : 'No se pudo enviar la factura.', 'error');

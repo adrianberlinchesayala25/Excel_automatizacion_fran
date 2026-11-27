@@ -1,0 +1,39 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Privacidad | Facturas Autos Novoa">
+	<main class="app-shell min-h-screen">
+		<header class="topbar">
+			<a class="wordmark" href="/" aria-label="Inicio">
+				<span class="wordmark-mark">F</span>
+				<span>FRAN<span class="wordmark-divider">/</span>FACTURACIÓN</span>
+			</a>
+		</header>
+		<article class="legal-page">
+			<p class="eyebrow"><span class="status-dot"></span> POLÍTICA DE PRIVACIDAD</p>
+			<h1>Privacidad</h1>
+			<p>
+				«Facturas Autos Novoa» es una herramienta interna y privada de AUTO MOTOR NOVOA para generar facturas de venta de vehículos.
+				Solo la usa personal autorizado con contraseña; no está abierta al público.
+			</p>
+			<h2>Qué datos trata</h2>
+			<p>
+				Los datos que se escriben en el formulario de factura (cliente, CIF/NIF, dirección, datos del vehículo e importe) se usan
+				únicamente para generar el archivo Excel de la factura. La aplicación no guarda esos datos en ninguna base de datos:
+				el navegador puede recordar el último formulario en el propio dispositivo, y se borra con «Borrar datos guardados».
+			</p>
+			<h2>Google Drive</h2>
+			<p>
+				Si se conecta una cuenta de Google, la aplicación guarda una copia de cada factura generada en una carpeta «Facturas» de
+				ese Google Drive. Solo pide el permiso <code>drive.file</code>, que le permite ver y modificar exclusivamente los archivos
+				y carpetas que ella misma crea; no tiene acceso al resto del Drive. Los datos de Google no se comparten con terceros
+				ni se usan para ningún otro fin. El acceso puede retirarse en cualquier momento desde
+				<a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
+			</p>
+			<h2>Contacto</h2>
+			<p>Para cualquier consulta sobre estos datos: <a href="mailto:autosnovoaalmacenamiento@gmail.com">autosnovoaalmacenamiento@gmail.com</a>.</p>
+		</article>
+		<footer class="page-footer"><span>FACTURACIÓN · VEHÍCULOS</span><span>AUTO MOTOR NOVOA</span></footer>
+	</main>
+</Layout>

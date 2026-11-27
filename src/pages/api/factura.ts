@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildInvoiceWorkbook } from '../../lib/invoice-workbook';
+import { DriveError, uploadToDrive } from '../../lib/google-drive';
 
 export const prerender = false;
 
@@ -27,6 +28,23 @@ function formatInvoiceDate(value: string) {
 
 function safeFilename(value: string) {
 	return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 60);
+}
+
+/** Copia la factura en Google Drive. Nunca impide la descarga: si falla, devuelve el motivo. */
+async function backupToDrive(file: Uint8Array, filename: string) {
+	const clientId = import.meta.env.GOOGLE_CLIENT_ID;
+	const clientSecret = import.meta.env.GOOGLE_CLIENT_SECRET;
+	const refreshToken = import.meta.env.GOOGLE_REFRESH_TOKEN;
+	if (!clientId || !clientSecret || !refreshToken) return { status: 'off', message: '' };
+	try {
+		const { folder, name } = await uploadToDrive(file, filename, {
+			clientId, clientSecret, refreshToken, folder: import.meta.env.GOOGLE_DRIVE_FOLDER,
+		});
+		return { status: 'ok', message: `${folder}/${name}` };
+	} catch (error) {
+		console.error('Google Drive upload failed:', error instanceof Error ? error.message : error, error instanceof Error ? error.cause ?? '' : '');
+		return { status: 'error', message: error instanceof DriveError ? error.message : 'Error inesperado al subir a Google Drive.' };
+	}
 }
 
 export const POST: APIRoute = async ({ request }) => {
@@ -80,11 +98,14 @@ export const POST: APIRoute = async ({ request }) => {
 			rebu,
 		});
 		const filename = `FACTURA_${safeFilename(invoiceNumber)}_${safeFilename(`${brand}_${model}_${registration}`)}.xlsx`;
+		const backup = await backupToDrive(file, filename);
 		return new Response(file, {
 			headers: {
 				'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 				'Content-Disposition': `attachment; filename="${filename}"`,
 				'Cache-Control': 'no-store',
+				'X-Backup-Status': backup.status,
+				'X-Backup-Message': encodeURIComponent(backup.message),
 			},
 		});
 	} catch (error) {

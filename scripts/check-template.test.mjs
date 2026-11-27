@@ -92,3 +92,62 @@ test('three failed logins lock an identifier for fifteen minutes', () => {
 	assert.equal(loginLockoutSeconds(identifier, now + 3000), 899);
 	assert.equal(isLoginLocked(identifier, now + 15 * 60 * 1000 + 2000), false);
 });
+
+function mockGoogle(t, { existingFile = false, failOnce = false, tokenError } = {}) {
+	const calls = [];
+	let failed = false;
+	t.mock.method(globalThis, 'fetch', async (input, init = {}) => {
+		const url = new URL(String(input));
+		calls.push({ url, init });
+		const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+		if (url.host === 'oauth2.googleapis.com') {
+			if (failOnce && !failed) { failed = true; throw new TypeError('fetch failed'); }
+			return tokenError ? json({ error: tokenError }, 400) : json({ access_token: 'AT' });
+		}
+		const q = url.searchParams.get('q') ?? '';
+		if (init.method === undefined && q.includes("mimeType = 'application/vnd.google-apps.folder'")) return json({ files: [] });
+		if (init.method === 'POST' && url.pathname === '/drive/v3/files') return json({ id: 'FOLDER1' });
+		if (init.method === undefined && q.includes("'FOLDER1' in parents")) return json({ files: existingFile ? [{ id: 'FILE1', name: 'F1.xlsx' }] : [] });
+		if (url.pathname.startsWith('/upload/drive/v3/files')) return json({ id: 'FILE1', name: 'F1.xlsx', webViewLink: 'https://drive.google.com/file/d/FILE1' });
+		throw new Error(`unexpected ${init.method ?? 'GET'} ${url}`);
+	});
+	return calls;
+}
+
+const driveCredentials = { clientId: 'CID', clientSecret: 'CS', refreshToken: 'RT' };
+
+test('Google Drive upload creates the folder and uploads a new file as multipart', async (t) => {
+	const { uploadToDrive, driveQueryString } = await import('../src/lib/google-drive.ts');
+	assert.equal(driveQueryString(String.raw`O'Brien\x`), String.raw`'O\'Brien\\x'`);
+	const calls = mockGoogle(t);
+	const result = await uploadToDrive(new TextEncoder().encode('hello'), 'F1.xlsx', { ...driveCredentials, folder: '/Facturas/' });
+	assert.deepEqual(result, { folder: 'Facturas', name: 'F1.xlsx', link: 'https://drive.google.com/file/d/FILE1' });
+	const token = new URLSearchParams(String(calls[0].init.body));
+	assert.equal(token.get('grant_type'), 'refresh_token');
+	assert.equal(token.get('refresh_token'), 'RT');
+	assert.equal(JSON.parse(calls[2].init.body).name, 'Facturas');
+	const upload = calls.at(-1);
+	assert.equal(upload.url.searchParams.get('uploadType'), 'multipart');
+	assert.equal(upload.init.headers.Authorization, 'Bearer AT');
+	const body = await upload.init.body.text();
+	assert.match(body, /"parents":\["FOLDER1"\]/);
+	assert.match(body, /\r\n\r\nhello\r\n--factura-/);
+});
+
+test('Google Drive upload replaces an invoice that already exists', async (t) => {
+	const { uploadToDrive } = await import('../src/lib/google-drive.ts');
+	const calls = mockGoogle(t, { existingFile: true });
+	await uploadToDrive(new Uint8Array([1, 2]), 'F1.xlsx', driveCredentials);
+	const upload = calls.at(-1);
+	assert.equal(upload.init.method, 'PATCH');
+	assert.equal(upload.url.pathname, '/upload/drive/v3/files/FILE1');
+});
+
+test('Google Drive upload retries a network failure once and explains a revoked grant', async (t) => {
+	const { uploadToDrive, DriveError } = await import('../src/lib/google-drive.ts');
+	mockGoogle(t, { failOnce: true });
+	assert.equal((await uploadToDrive(new Uint8Array([1]), 'F1.xlsx', driveCredentials)).name, 'F1.xlsx');
+	t.mock.restoreAll();
+	mockGoogle(t, { tokenError: 'invalid_grant' });
+	await assert.rejects(uploadToDrive(new Uint8Array([1]), 'F1.xlsx', driveCredentials), (error) => error instanceof DriveError && /google:auth/.test(error.message));
+});

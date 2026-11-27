@@ -10,7 +10,9 @@
     "build": "astro build",
     "preview": "astro preview",
     "check:template": "node --experimental-strip-types --test scripts/check-template.test.mjs",
-    "astro": "astro"
+    "astro": "astro",
+    "google:auth": "node --env-file=.env --experimental-strip-types scripts/google-auth.mjs",
+    "check:drive": "node --env-file=.env --experimental-strip-types scripts/drive-check.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "^11.0.18",
