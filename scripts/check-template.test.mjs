@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import JSZip from 'jszip';
 import XlsxPopulate from 'xlsx-populate';
-import { buildInvoiceWorkbook } from '../src/lib/invoice-workbook.ts';
+import { buildInvoiceWorkbook, splitVat } from '../src/lib/invoice-workbook.ts';
 import {
 	clearLoginAttempts,
 	createSessionToken,
@@ -24,7 +24,7 @@ test('invoice values replace template data and preserve each target cell style',
 	const styles = Object.fromEntries(targets.map((address) => [address, originalSheet.cell(address).style(styleKeys)]));
 	const generated = await buildInvoiceWorkbook(template, {
 		invoiceNumber: 'FTEST', date: '05/11/2026', customerName: 'Cliente de prueba', taxId: 'B12345678',
-		address: 'Calle de prueba 1', brand: 'RENAULT', model: 'CAPTUR', modelYear: 2020, registration: '6732-JKM', mileage: '123.456', price: 2500.5,
+		address: 'Calle de prueba 1', brand: 'RENAULT', model: 'CAPTUR', modelYear: 2020, registration: '6732-JKM', mileage: '123.456', price: 2500.5, rebu: true,
 	});
 	const result = await XlsxPopulate.fromDataAsync(generated);
 	const sheet = result.sheet(0);
@@ -43,6 +43,26 @@ test('invoice values replace template data and preserve each target cell style',
 	const originalDrawing = await inputZip.file(drawingPath).async('string');
 	const outputDrawing = await outputZip.file(drawingPath).async('string');
 	assert.equal(outputDrawing, originalDrawing.replace('<a:t>Cliente</a:t>', '<a:t>Cliente:</a:t>'));
+	assert.equal(sheet.cell('J35').value(), undefined, 'REBU leaves VAT empty');
+	assert.equal(sheet.cell('C31').value(), 'VEHICULO SUJETO A REBU CARECE DE GARANTIA');
+});
+
+test('non-REBU invoices break the VAT-inclusive price into base and 21% VAT', async () => {
+	const template = await readFile(new URL('../src/data/plantilla.xlsx', import.meta.url));
+	const generated = await buildInvoiceWorkbook(template, {
+		invoiceNumber: 'F1064', date: '07/11/2026', customerName: 'Cliente de prueba', taxId: '00000000-T',
+		address: 'Calle de prueba 1', brand: 'BMW', model: '740D', modelYear: 2018, registration: '7816-KCB', mileage: '230.000', price: 21500, rebu: false,
+	});
+	const sheet = (await XlsxPopulate.fromDataAsync(generated)).sheet(0);
+	assert.equal(sheet.cell('J17').value(), 21500);
+	assert.equal(sheet.cell('J34').value(), 17768.6);
+	assert.equal(sheet.cell('J35').value(), 3731.4);
+	assert.equal(sheet.cell('J36').value(), 21500);
+	assert.equal(sheet.cell('C31').value(), 'VEHICULO CARECE DE GARANTIA');
+	for (const price of [0.01, 1, 99.99, 6100, 12345.67, 99999.99]) {
+		const { base, vat, total } = splitVat(price);
+		assert.equal(Math.round((base + vat) * 100), Math.round(total * 100), `${price} adds up`);
+	}
 });
 
 test('password verifier is salted base64 and session tokens are signed and expire', () => {

@@ -61,6 +61,8 @@ export const POST: APIRoute = async ({ request }) => {
 		if (!/\d/.test(mileage) || !/^[\d., ]+$/.test(mileage)) throw new InvalidInvoiceError('Revisa el kilometraje.');
 		const price = Number(data.price);
 		if (!Number.isFinite(price) || price <= 0 || price > 100_000_000) throw new InvalidInvoiceError('Revisa el precio.');
+		if (data.taxRegime !== 'rebu' && data.taxRegime !== 'iva') throw new InvalidInvoiceError('Indica si el vehículo está sujeto a REBU.');
+		const rebu = data.taxRegime === 'rebu';
 
 		const template = await readFile(join(process.cwd(), 'src', 'data', 'plantilla.xlsx'));
 		const file = await buildInvoiceWorkbook(template, {
@@ -75,6 +77,7 @@ export const POST: APIRoute = async ({ request }) => {
 			registration,
 			mileage,
 			price,
+			rebu,
 		});
 		const filename = `FACTURA_${safeFilename(invoiceNumber)}_${safeFilename(`${brand}_${model}_${registration}`)}.xlsx`;
 		return new Response(file, {

@@ -53,9 +53,16 @@ import Layout from '../layouts/Layout.astro';
 						<div class="input-suffix"><input name="mileage" type="text" maxlength="24" required inputmode="decimal" placeholder="131.000" /><span>KM</span></div>
 					</label>
 					<label class="field">
-						<span>Precio</span>
+						<span>Precio <small data-price-hint hidden>IVA INCLUIDO</small></span>
 						<div class="input-suffix"><input name="price" type="number" min="0.01" max="100000000" step="0.01" required inputmode="decimal" placeholder="0,00" /><span>EUR</span></div>
 					</label>
+					<fieldset class="field field-wide tax-field">
+						<legend>Régimen fiscal</legend>
+						<div class="tax-options">
+							<label class="tax-option"><input type="radio" name="taxRegime" value="rebu" checked /><span>Sujeto a REBU</span></label>
+							<label class="tax-option"><input type="radio" name="taxRegime" value="iva" /><span>No sujeto a REBU · IVA 21%</span></label>
+						</div>
+					</fieldset>
 				</div>
 				<div class="form-actions">
 					<button class="text-button" type="button" data-clear>Borrar datos guardados</button>
@@ -83,7 +90,10 @@ import Layout from '../layouts/Layout.astro';
 			<div><dt>Año del vehículo</dt><dd data-review="modelYear"></dd></div>
 			<div><dt>Matrícula</dt><dd data-review="registration"></dd></div>
 			<div><dt>Kilometraje</dt><dd data-review="mileage"></dd></div>
-			<div><dt>Importe</dt><dd data-review="price"></dd></div>
+			<div><dt>Régimen</dt><dd data-review="taxRegime"></dd></div>
+			<div data-vat-row hidden><dt>Base imponible</dt><dd data-review="vatBase"></dd></div>
+			<div data-vat-row hidden><dt>IVA 21%</dt><dd data-review="vatAmount"></dd></div>
+			<div><dt>Total</dt><dd data-review="price"></dd></div>
 		</dl>
 		<div class="dialog-actions">
 			<button class="quiet-button" type="button" data-cancel-review>Volver a editar</button>
@@ -119,6 +129,17 @@ import Layout from '../layouts/Layout.astro';
 		notice.hidden = false;
 	}
 
+	const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+
+	function isVatSelected() {
+		return form?.querySelector<HTMLInputElement>('[name="taxRegime"]:checked')?.value === 'iva';
+	}
+
+	function syncPriceHint() {
+		const hint = document.querySelector<HTMLElement>('[data-price-hint]');
+		if (hint) hint.hidden = !isVatSelected();
+	}
+
 	function saveForm() {
 		if (!form) return;
 		try {
@@ -135,12 +156,16 @@ import Layout from '../layouts/Layout.astro';
 		try {
 			const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') as Record<string, unknown>;
 			for (const input of form.querySelectorAll<HTMLInputElement>('input')) {
-				if (input.name !== 'invoiceDate' && typeof saved[input.name] === 'string') input.value = saved[input.name] as string;
+				if (input.name === 'invoiceDate' || typeof saved[input.name] !== 'string') continue;
+				if (input.type === 'radio') input.checked = input.value === saved[input.name];
+				else input.value = saved[input.name] as string;
 			}
 		} catch {
 			try { localStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
 		}
+		syncPriceHint();
 		form.addEventListener('input', saveForm);
+		form.addEventListener('change', syncPriceHint);
 		form.addEventListener('submit', (event) => {
 			event.preventDefault();
 			if (!form.reportValidity() || !dialog) return;
@@ -152,10 +177,23 @@ import Layout from '../layouts/Layout.astro';
 					const [year, month, day] = value.split('-');
 					output.textContent = `${day}/${month}/${year}`;
 				} else if (key === 'price') {
-					output.textContent = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(value));
+					output.textContent = euros.format(Number(value));
+				} else if (key === 'taxRegime') {
+					output.textContent = value === 'iva' ? 'No sujeto a REBU · IVA 21% incluido' : 'Sujeto a REBU';
 				} else {
 					output.textContent = String(value);
 				}
+			}
+			const withVat = isVatSelected();
+			for (const row of dialog.querySelectorAll<HTMLElement>('[data-vat-row]')) row.hidden = !withVat;
+			if (withVat) {
+				// Misma cuenta que el servidor: base = total / 1,21 redondeada al céntimo; IVA = total - base.
+				const totalCents = Math.round(Number(values.price) * 100);
+				const baseCents = Math.round(totalCents / 1.21);
+				const base = dialog.querySelector<HTMLElement>('[data-review="vatBase"]');
+				const vat = dialog.querySelector<HTMLElement>('[data-review="vatAmount"]');
+				if (base) base.textContent = euros.format(baseCents / 100);
+				if (vat) vat.textContent = euros.format((totalCents - baseCents) / 100);
 			}
 			dialog.showModal();
 		});
