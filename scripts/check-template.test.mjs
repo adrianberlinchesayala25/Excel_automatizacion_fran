@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import JSZip from 'jszip';
 import XlsxPopulate from 'xlsx-populate';
-import { buildInvoiceWorkbook, splitVat } from '../src/lib/invoice-workbook.ts';
+import { buildInvoiceWorkbook, addVat } from '../src/lib/invoice-workbook.ts';
 import {
 	clearLoginAttempts,
 	createSessionToken,
@@ -47,20 +47,21 @@ test('invoice values replace template data and preserve each target cell style',
 	assert.equal(sheet.cell('C31').value(), 'VEHICULO SUJETO A REBU CARECE DE GARANTIA');
 });
 
-test('non-REBU invoices break the VAT-inclusive price into base and 21% VAT', async () => {
+test('non-REBU invoices take the price as the base and add 21% VAT', async () => {
 	const template = await readFile(new URL('../src/data/plantilla.xlsx', import.meta.url));
 	const generated = await buildInvoiceWorkbook(template, {
 		invoiceNumber: 'F1064', date: '07/11/2026', customerName: 'Cliente de prueba', taxId: '00000000-T',
 		address: 'Calle de prueba 1', brand: 'BMW', model: '740D', modelYear: 2018, registration: '7816-KCB', mileage: '230.000', price: 21500, rebu: false,
 	});
 	const sheet = (await XlsxPopulate.fromDataAsync(generated)).sheet(0);
-	assert.equal(sheet.cell('J17').value(), 21500);
-	assert.equal(sheet.cell('J34').value(), 17768.6);
-	assert.equal(sheet.cell('J35').value(), 3731.4);
-	assert.equal(sheet.cell('J36').value(), 21500);
+	assert.equal(sheet.cell('J17').value(), 26015);
+	assert.equal(sheet.cell('J34').value(), 21500);
+	assert.equal(sheet.cell('J35').value(), 4515);
+	assert.equal(sheet.cell('J36').value(), 26015);
 	assert.equal(sheet.cell('C31').value(), 'VEHICULO CARECE DE GARANTIA');
+	assert.deepEqual(addVat(17768.59), { base: 17768.59, vat: 3731.4, total: 21499.99 });
 	for (const price of [0.01, 1, 99.99, 6100, 12345.67, 99999.99]) {
-		const { base, vat, total } = splitVat(price);
+		const { base, vat, total } = addVat(price);
 		assert.equal(Math.round((base + vat) * 100), Math.round(total * 100), `${price} adds up`);
 	}
 });

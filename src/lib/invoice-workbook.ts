@@ -13,17 +13,17 @@ export interface InvoiceWorkbookData {
 	registration: string;
 	mileage: string;
 	price: number;
-	/** true = régimen especial REBU (sin IVA desglosado); false = IVA 21% incluido en el precio. */
+	/** true = régimen especial REBU (sin IVA desglosado); false = el precio es la base y se le suma el 21% de IVA. */
 	rebu: boolean;
 }
 
 export const VAT_RATE = 0.21;
 
-/** Desglosa un precio con IVA incluido en base imponible e IVA, cuadrando al céntimo. */
-export function splitVat(total: number) {
-	const totalCents = Math.round(total * 100);
-	const baseCents = Math.round(totalCents / (1 + VAT_RATE));
-	return { base: baseCents / 100, vat: (totalCents - baseCents) / 100, total: totalCents / 100 };
+/** Suma el IVA a un precio base, redondeando al céntimo. */
+export function addVat(base: number) {
+	const baseCents = Math.round(base * 100);
+	const vatCents = Math.round(baseCents * VAT_RATE);
+	return { base: baseCents / 100, vat: vatCents / 100, total: (baseCents + vatCents) / 100 };
 }
 
 export async function buildInvoiceWorkbook(template: Buffer, invoice: InvoiceWorkbookData) {
@@ -36,12 +36,14 @@ export async function buildInvoiceWorkbook(template: Buffer, invoice: InvoiceWor
 	sheet.cell('C13').value(invoice.address);
 	sheet.cell('C17').value(`${invoice.brand} ${invoice.model} AÑO ${invoice.modelYear} MATRICULA ${invoice.registration}`);
 	sheet.cell('C21').value(`KILOMETRAJE ${invoice.mileage}KM`);
-	sheet.cell('J17').value(invoice.price);
 	if (invoice.rebu) {
+		sheet.cell('J17').value(invoice.price);
 		sheet.cell('J34').value(invoice.price);
 		sheet.cell('J36').value(invoice.price);
 	} else {
-		const { base, vat, total } = splitVat(invoice.price);
+		const { base, vat, total } = addVat(invoice.price);
+		// Igual que la factura de ejemplo: la línea del vehículo lleva el total con IVA.
+		sheet.cell('J17').value(total);
 		sheet.cell('J34').value(base);
 		sheet.cell('J35').value(vat);
 		sheet.cell('J36').value(total);

@@ -52,17 +52,21 @@ import Layout from '../layouts/Layout.astro';
 						<span>Kilometraje</span>
 						<div class="input-suffix"><input name="mileage" type="text" maxlength="24" required inputmode="decimal" placeholder="131.000" /><span>KM</span></div>
 					</label>
-					<label class="field">
-						<span>Precio <small data-price-hint hidden>IVA INCLUIDO</small></span>
-						<div class="input-suffix"><input name="price" type="number" min="0.01" max="100000000" step="0.01" required inputmode="decimal" placeholder="0,00" /><span>EUR</span></div>
-					</label>
-					<fieldset class="field field-wide tax-field">
+					<fieldset class="field tax-field">
 						<legend>Régimen fiscal</legend>
 						<div class="tax-options">
 							<label class="tax-option"><input type="radio" name="taxRegime" value="rebu" checked /><span>Sujeto a REBU</span></label>
-							<label class="tax-option"><input type="radio" name="taxRegime" value="iva" /><span>No sujeto a REBU · IVA 21%</span></label>
+							<label class="tax-option"><input type="radio" name="taxRegime" value="iva" /><span>No REBU · IVA 21%</span></label>
 						</div>
 					</fieldset>
+					<label class="field">
+						<span data-price-label>Precio</span>
+						<div class="input-suffix"><input name="price" type="number" min="0.01" max="100000000" step="0.01" required inputmode="decimal" placeholder="0,00" /><span>EUR</span></div>
+					</label>
+					<div class="field" data-vat-total hidden>
+						<span>Total con IVA 21%</span>
+						<output class="vat-total" aria-live="polite"><strong data-vat-total-amount>—</strong><small data-vat-amount></small></output>
+					</div>
 				</div>
 				<div class="form-actions">
 					<button class="text-button" type="button" data-clear>Borrar datos guardados</button>
@@ -129,15 +133,36 @@ import Layout from '../layouts/Layout.astro';
 		notice.hidden = false;
 	}
 
-	const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+	const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always' });
 
 	function isVatSelected() {
 		return form?.querySelector<HTMLInputElement>('[name="taxRegime"]:checked')?.value === 'iva';
 	}
 
+	/** Misma cuenta que el servidor: IVA = base × 21 % redondeado al céntimo; total = base + IVA. */
+	function addVat(base: number) {
+		const baseCents = Math.round(base * 100);
+		const vatCents = Math.round(baseCents * 0.21);
+		return { base: baseCents / 100, vat: vatCents / 100, total: (baseCents + vatCents) / 100 };
+	}
+
+	function currentPrice() {
+		return Number((form?.elements.namedItem('price') as HTMLInputElement | null)?.value);
+	}
+
 	function syncPriceHint() {
-		const hint = document.querySelector<HTMLElement>('[data-price-hint]');
-		if (hint) hint.hidden = !isVatSelected();
+		const withVat = isVatSelected();
+		const label = document.querySelector<HTMLElement>('[data-price-label]');
+		const box = document.querySelector<HTMLElement>('[data-vat-total]');
+		const totalOut = document.querySelector<HTMLElement>('[data-vat-total-amount]');
+		const vatOut = document.querySelector<HTMLElement>('[data-vat-amount]');
+		if (label) label.textContent = withVat ? 'Precio base (sin IVA)' : 'Precio';
+		if (box) box.hidden = !withVat;
+		const price = currentPrice();
+		const valid = Number.isFinite(price) && price > 0;
+		const { vat, total } = addVat(valid ? price : 0);
+		if (totalOut) totalOut.textContent = valid ? euros.format(total) : '—';
+		if (vatOut) vatOut.textContent = valid ? `IVA ${euros.format(vat)}` : '';
 	}
 
 	function saveForm() {
@@ -165,6 +190,7 @@ import Layout from '../layouts/Layout.astro';
 		}
 		syncPriceHint();
 		form.addEventListener('input', saveForm);
+		form.addEventListener('input', syncPriceHint);
 		form.addEventListener('change', syncPriceHint);
 		form.addEventListener('submit', (event) => {
 			event.preventDefault();
@@ -179,7 +205,7 @@ import Layout from '../layouts/Layout.astro';
 				} else if (key === 'price') {
 					output.textContent = euros.format(Number(value));
 				} else if (key === 'taxRegime') {
-					output.textContent = value === 'iva' ? 'No sujeto a REBU · IVA 21% incluido' : 'Sujeto a REBU';
+					output.textContent = value === 'iva' ? 'No sujeto a REBU · IVA 21%' : 'Sujeto a REBU';
 				} else {
 					output.textContent = String(value);
 				}
@@ -187,13 +213,12 @@ import Layout from '../layouts/Layout.astro';
 			const withVat = isVatSelected();
 			for (const row of dialog.querySelectorAll<HTMLElement>('[data-vat-row]')) row.hidden = !withVat;
 			if (withVat) {
-				// Misma cuenta que el servidor: base = total / 1,21 redondeada al céntimo; IVA = total - base.
-				const totalCents = Math.round(Number(values.price) * 100);
-				const baseCents = Math.round(totalCents / 1.21);
-				const base = dialog.querySelector<HTMLElement>('[data-review="vatBase"]');
-				const vat = dialog.querySelector<HTMLElement>('[data-review="vatAmount"]');
-				if (base) base.textContent = euros.format(baseCents / 100);
-				if (vat) vat.textContent = euros.format((totalCents - baseCents) / 100);
+				const amounts = addVat(Number(values.price));
+				const outputs: Record<string, number> = { vatBase: amounts.base, vatAmount: amounts.vat, price: amounts.total };
+				for (const [key, amount] of Object.entries(outputs)) {
+					const output = dialog.querySelector<HTMLElement>(`[data-review="${key}"]`);
+					if (output) output.textContent = euros.format(amount);
+				}
 			}
 			dialog.showModal();
 		});
