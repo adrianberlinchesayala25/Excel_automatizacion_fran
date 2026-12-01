@@ -32,7 +32,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--green); out
 .topbar, .page-footer { display: flex; align-items: center; justify-content: space-between; }
 .topbar { height: 84px; border-bottom: 1px solid rgba(255,255,255,.11); }
 .wordmark { display: inline-flex; align-items: center; gap: 12px; color: #f0f3eb; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-decoration: none; }
-.wordmark-mark { display: grid; width: 31px; height: 31px; place-items: center; background: var(--green); color: var(--ink); font-size: 18px; font-weight: 800; }
+.wordmark-mark { display: block; width: 31px; height: 31px; flex: none; }
 .wordmark-divider { padding: 0 5px; color: var(--green); }
 .quiet-button, .text-button { padding: 9px 0; border: 0; background: transparent; color: var(--muted); font-size: 13px; transition: color .18s ease; }
 .quiet-button:hover, .text-button:hover { color: var(--green); }
@@ -108,15 +108,46 @@ h1 span, h2 span { color: var(--green); text-shadow: 0 0 24px rgba(59,203,122,.3
 .dialog-actions { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 23px; }
 .dialog-actions .primary-button { gap: 12px; }
 .format-dialog { width: min(440px, calc(100vw - 28px)); }
-.format-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.format-button { display: inline-flex; min-height: 64px; align-items: center; justify-content: center; gap: 12px; border: 1px solid; color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .04em; transition: background .2s ease, color .2s ease, transform .2s ease; }
-.format-button:hover:not(:disabled) { transform: translateY(-2px); background: transparent; }
-.format-button:disabled { cursor: wait; opacity: .7; }
-.format-pdf { border-color: #e5484d; background: #e5484d; box-shadow: 0 0 14px rgba(229,72,77,.35); }
-.format-pdf:hover:not(:disabled) { color: #ff6b6f; }
-.format-excel { border-color: var(--green); background: var(--green); color: #0c1710; box-shadow: 0 0 14px rgba(59,203,122,.35); }
-.format-excel:hover:not(:disabled) { color: var(--green); }
-.format-pdf:focus-visible { outline-color: #e5484d; }
+.format-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 8px 4px 4px; }
+
+/* Botones neón "fluidos": halo difuminado que gira, borde de neón que recorre el contorno y núcleo líquido. */
+@property --neon-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.format-button {
+	--neon-a: #ff2d55; --neon-b: #ff7a2f; --neon-c: #ff2fd6;
+	position: relative; isolation: isolate; display: inline-flex; min-height: 76px; align-items: center; justify-content: center; gap: 12px;
+	border: 0; border-radius: 16px; background: transparent; color: #fff;
+	font-size: 19px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; cursor: pointer;
+	transition: transform .25s cubic-bezier(.2,.9,.3,1.4), filter .25s ease;
+}
+.format-excel { --neon-a: #3bff9a; --neon-b: #00e5ff; --neon-c: #b6ff3b; }
+/* Borde: degradado cónico que gira detrás del núcleo y asoma 2px por el contorno. */
+.format-button::before {
+	content: ""; position: absolute; inset: 0; z-index: -2; border-radius: inherit;
+	background: conic-gradient(from var(--neon-angle), var(--neon-a), var(--neon-b), var(--neon-c), var(--neon-a));
+	animation: neon-spin 3.2s linear infinite;
+}
+/* Interior negro liso: el neón queda solo en el contorno. */
+.format-button::after { content: ""; position: absolute; inset: 2px; z-index: -1; border-radius: 14px; background: #050605; }
+/* Halo: el mismo degradado, muy difuminado, girando fuera del botón. */
+.neon-glow {
+	position: absolute; inset: -6px; z-index: -3; border-radius: 22px;
+	background: conic-gradient(from var(--neon-angle), var(--neon-a), var(--neon-b), var(--neon-c), var(--neon-a));
+	filter: blur(18px); opacity: .75;
+	animation: neon-spin 3.2s linear infinite, neon-glow-pulse 2.6s ease-in-out infinite;
+}
+.neon-label { color: #fff; }
+.format-button:hover:not(:disabled) { transform: translateY(-3px) scale(1.04); filter: saturate(1.25) brightness(1.12); }
+.format-button:hover:not(:disabled) .neon-glow { opacity: 1; filter: blur(24px); }
+.format-button:active:not(:disabled) { transform: scale(.97); }
+.format-button:focus-visible { outline: 2px solid var(--neon-a); outline-offset: 5px; }
+.format-button:disabled { cursor: wait; opacity: .75; }
+.format-button:disabled::before, .format-button:disabled .neon-glow { animation-play-state: paused; }
+@keyframes neon-spin { to { --neon-angle: 360deg; } }
+@keyframes neon-glow-pulse { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }
+@media (prefers-reduced-motion: reduce) {
+	.format-button::before, .neon-glow { animation: none; }
+	.format-button:hover:not(:disabled) { transform: none; }
+}
 .login-shell { display: flex; flex-direction: column; }
 .login-view { display: grid; flex: 1; place-items: center; }
 .login-content { width: min(100%, 390px); padding: 55px 0; animation: arrive .55s ease both; }

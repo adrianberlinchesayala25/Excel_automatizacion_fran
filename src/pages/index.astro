@@ -6,7 +6,7 @@ import Layout from '../layouts/Layout.astro';
 	<main class="app-shell min-h-screen">
 		<header class="topbar">
 			<a class="wordmark" href="/" aria-label="Inicio">
-				<span class="wordmark-mark">F</span>
+				<svg class="wordmark-mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#3BCB7A"/><path fill="#10120F" d="M17,51V29A16,16 0 0 1 33,13H48L44,23H33A6,6 0 0 0 27,29V31H42L38,41H27V51Z"/></svg>
 				<span>FRAN<span class="wordmark-divider">/</span>FACTURACIÓN</span>
 			</a>
 			<button class="quiet-button" type="button" data-logout>Salir</button>
@@ -110,8 +110,8 @@ import Layout from '../layouts/Layout.astro';
 		<p class="eyebrow"><span class="status-dot"></span> FORMATO</p>
 		<h2 id="format-title">¿Quieres descargar en <span>PDF o en Excel?</span></h2>
 		<div class="format-actions">
-			<button class="format-button format-pdf" type="button" data-download="pdf"><span data-download-label>PDF</span><span class="spinner" data-download-spinner hidden aria-hidden="true"></span></button>
-			<button class="format-button format-excel" type="button" data-download="xlsx"><span data-download-label>Excel</span><span class="spinner" data-download-spinner hidden aria-hidden="true"></span></button>
+			<button class="format-button format-pdf" type="button" data-download="pdf"><span class="neon-glow" aria-hidden="true"></span><span class="neon-label" data-download-label>PDF</span><span class="spinner" data-download-spinner hidden aria-hidden="true"></span></button>
+			<button class="format-button format-excel" type="button" data-download="xlsx"><span class="neon-glow" aria-hidden="true"></span><span class="neon-label" data-download-label>Excel</span><span class="spinner" data-download-spinner hidden aria-hidden="true"></span></button>
 		</div>
 	</dialog>
 </Layout>
