@@ -101,7 +101,17 @@ import Layout from '../layouts/Layout.astro';
 		</dl>
 		<div class="dialog-actions">
 			<button class="quiet-button" type="button" data-cancel-review>Volver a editar</button>
-			<button class="primary-button" type="button" data-confirm-send><span data-confirm-label>Descargar Excel</span><span class="spinner" data-confirm-spinner hidden aria-hidden="true"></span></button>
+			<button class="primary-button" type="button" data-confirm-send><span>Descargar factura</span><span aria-hidden="true">↓</span></button>
+		</div>
+	</dialog>
+
+	<dialog class="review-dialog format-dialog" data-format-dialog aria-labelledby="format-title">
+		<form method="dialog" class="dialog-dismiss"><button class="dialog-close" aria-label="Cerrar">×</button></form>
+		<p class="eyebrow"><span class="status-dot"></span> FORMATO</p>
+		<h2 id="format-title">¿Quieres descargar en <span>PDF o en Excel?</span></h2>
+		<div class="format-actions">
+			<button class="format-button format-pdf" type="button" data-download="pdf"><span data-download-label>PDF</span><span class="spinner" data-download-spinner hidden aria-hidden="true"></span></button>
+			<button class="format-button format-excel" type="button" data-download="xlsx"><span data-download-label>Excel</span><span class="spinner" data-download-spinner hidden aria-hidden="true"></span></button>
 		</div>
 	</dialog>
 </Layout>
@@ -111,6 +121,7 @@ import Layout from '../layouts/Layout.astro';
 	const welcomeView = document.querySelector<HTMLElement>('[data-view="welcome"]');
 	const formView = document.querySelector<HTMLElement>('[data-view="form"]');
 	const dialog = document.querySelector<HTMLDialogElement>('[data-review-dialog]');
+	const formatDialog = document.querySelector<HTMLDialogElement>('[data-format-dialog]');
 	const notice = document.querySelector<HTMLElement>('[data-notice]');
 	const storageKey = 'fran-invoice-form-v1';
 
@@ -235,45 +246,53 @@ import Layout from '../layouts/Layout.astro';
 		notify('Datos guardados borrados.', 'success');
 	});
 
-	document.querySelector('[data-confirm-send]')?.addEventListener('click', async () => {
+	document.querySelector('[data-confirm-send]')?.addEventListener('click', () => formatDialog?.showModal());
+
+	async function downloadInvoice(format: 'pdf' | 'xlsx', button: HTMLButtonElement) {
 		if (!form) return;
-		const submit = document.querySelector<HTMLButtonElement>('[data-confirm-send]');
-		const label = document.querySelector<HTMLElement>('[data-confirm-label]');
-		const spinner = document.querySelector<HTMLElement>('[data-confirm-spinner]');
-		if (submit) submit.disabled = true;
+		const buttons = formatDialog?.querySelectorAll<HTMLButtonElement>('[data-download]') ?? [];
+		const label = button.querySelector<HTMLElement>('[data-download-label]');
+		const spinner = button.querySelector<HTMLElement>('[data-download-spinner]');
+		const originalLabel = label?.textContent ?? '';
+		for (const other of buttons) other.disabled = true;
 		if (label) label.textContent = 'Generando…';
 		if (spinner) spinner.hidden = false;
+		const formatName = format === 'pdf' ? 'PDF' : 'Excel';
 		try {
 			const response = await fetch('/api/factura', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(Object.fromEntries(new FormData(form).entries())),
+				body: JSON.stringify({ ...Object.fromEntries(new FormData(form).entries()), format }),
 			});
 			if (!response.ok) {
-				const result = (await response.json()) as { message?: string };
+				const result = (await response.json().catch(() => ({}))) as { message?: string };
 				throw new Error(result.message ?? 'No se pudo generar la factura.');
 			}
 			const url = URL.createObjectURL(await response.blob());
 			const link = document.createElement('a');
 			link.href = url;
-			link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ?? 'FACTURA.xlsx';
+			link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ?? `FACTURA.${format}`;
 			link.click();
 			window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-			dialog?.close();
 			const backupStatus = response.headers.get('X-Backup-Status');
 			const backupMessage = decodeURIComponent(response.headers.get('X-Backup-Message') ?? '');
-			if (backupStatus === 'ok') notify(`Factura descargada y guardada en Google Drive: ${backupMessage}`, 'success');
+			if (backupStatus === 'ok') notify(`Factura ${formatName} descargada y guardada en Google Drive: ${backupMessage}`, 'success');
 			else if (backupStatus === 'error') notify(`La factura se ha descargado, pero NO se ha guardado en Google Drive. ${backupMessage}`, 'error');
-			else notify('La factura Excel se ha descargado.', 'success');
+			else notify(`La factura ${formatName} se ha descargado.`, 'success');
 		} catch (error) {
-			dialog?.close();
 			notify(error instanceof Error ? error.message : 'No se pudo enviar la factura.', 'error');
 		} finally {
-			if (submit) submit.disabled = false;
-			if (label) label.textContent = 'Descargar Excel';
+			formatDialog?.close();
+			dialog?.close();
+			for (const other of buttons) other.disabled = false;
+			if (label) label.textContent = originalLabel;
 			if (spinner) spinner.hidden = true;
 		}
-	});
+	}
+
+	for (const button of document.querySelectorAll<HTMLButtonElement>('[data-download]')) {
+		button.addEventListener('click', () => downloadInvoice(button.dataset.download === 'pdf' ? 'pdf' : 'xlsx', button));
+	}
 
 	document.querySelector('[data-logout]')?.addEventListener('click', async () => {
 		await fetch('/api/logout', { method: 'POST' });

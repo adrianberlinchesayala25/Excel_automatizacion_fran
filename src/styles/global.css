@@ -107,6 +107,16 @@ h1 span, h2 span { color: var(--green); text-shadow: 0 0 24px rgba(59,203,122,.3
 .review-list dd { overflow-wrap: anywhere; margin: 0; color: #f0f3eb; font-size: 12px; }
 .dialog-actions { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 23px; }
 .dialog-actions .primary-button { gap: 12px; }
+.format-dialog { width: min(440px, calc(100vw - 28px)); }
+.format-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.format-button { display: inline-flex; min-height: 64px; align-items: center; justify-content: center; gap: 12px; border: 1px solid; color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .04em; transition: background .2s ease, color .2s ease, transform .2s ease; }
+.format-button:hover:not(:disabled) { transform: translateY(-2px); background: transparent; }
+.format-button:disabled { cursor: wait; opacity: .7; }
+.format-pdf { border-color: #e5484d; background: #e5484d; box-shadow: 0 0 14px rgba(229,72,77,.35); }
+.format-pdf:hover:not(:disabled) { color: #ff6b6f; }
+.format-excel { border-color: var(--green); background: var(--green); color: #0c1710; box-shadow: 0 0 14px rgba(59,203,122,.35); }
+.format-excel:hover:not(:disabled) { color: var(--green); }
+.format-pdf:focus-visible { outline-color: #e5484d; }
 .login-shell { display: flex; flex-direction: column; }
 .login-view { display: grid; flex: 1; place-items: center; }
 .login-content { width: min(100%, 390px); padding: 55px 0; animation: arrive .55s ease both; }

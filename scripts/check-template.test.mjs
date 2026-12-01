@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import JSZip from 'jszip';
 import XlsxPopulate from 'xlsx-populate';
 import { buildInvoiceWorkbook, addVat } from '../src/lib/invoice-workbook.ts';
+import { buildInvoicePdf } from '../src/lib/invoice-pdf.ts';
+import { PDFDocument } from 'pdf-lib';
 import {
 	clearLoginAttempts,
 	createSessionToken,
@@ -150,4 +152,19 @@ test('Google Drive upload retries a network failure once and explains a revoked 
 	t.mock.restoreAll();
 	mockGoogle(t, { tokenError: 'invalid_grant' });
 	await assert.rejects(uploadToDrive(new Uint8Array([1]), 'F1.xlsx', driveCredentials), (error) => error instanceof DriveError && /google:auth/.test(error.message));
+});
+
+test('invoice PDF is a single A4 page for both tax regimes, even with characters outside WinAnsi', async () => {
+	const base = {
+		invoiceNumber: 'FTEST', date: '05/11/2026', customerName: 'Łódź Ñandú ✓ '.repeat(10), taxId: 'B12345678',
+		address: 'X'.repeat(180), brand: 'RENAULT', model: 'CAPTUR', modelYear: 2020, registration: '6732-JKM', mileage: '123.456', price: 6100,
+	};
+	for (const rebu of [true, false]) {
+		const bytes = await buildInvoicePdf({ ...base, rebu });
+		assert.equal(Buffer.from(bytes.subarray(0, 5)).toString(), '%PDF-');
+		const pdf = await PDFDocument.load(bytes);
+		assert.equal(pdf.getPageCount(), 1);
+		const { width, height } = pdf.getPage(0).getSize();
+		assert.ok(Math.abs(width - 595.28) < 1 && Math.abs(height - 841.89) < 1, 'A4 page');
+	}
 });
