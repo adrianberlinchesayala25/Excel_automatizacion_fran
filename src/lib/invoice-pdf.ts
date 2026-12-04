@@ -1,11 +1,9 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
-import { addVat, type InvoiceWorkbookData } from './invoice-workbook.ts';
+import { addVat, clientLocation, type InvoiceWorkbookData } from './invoice-workbook.ts';
 
 /** Datos fijos del emisor, igual que en la plantilla Excel. */
 const ISSUER = ['AV.MADRID 23 PLANTA 1 PUERTA 11', '28695 NAVAS DEL REY', 'MADRID', 'B87769584'];
 const ISSUER_NAME = 'AUTO MOTOR NOVOA';
-/** La plantilla Excel mantiene esta línea fija bajo la dirección del cliente (celda C14). */
-const CLIENT_CITY = 'MADRID(MADRID)';
 
 const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
@@ -137,7 +135,7 @@ function drawClient(
 	text(invoice.customerName, LEFT + 10, clientTop + 26, 11, bold, INK, 'left', 280);
 	text(invoice.taxId, LEFT + 10, clientTop + 43, 10, undefined, INK, 'left', 280);
 	text(invoice.address, LEFT + 10, clientTop + 58, 10, undefined, INK, 'left', 280);
-	text(CLIENT_CITY, LEFT + 10, clientTop + 73, 10);
+	text(clientLocation(invoice), LEFT + 10, clientTop + 73, 10, undefined, INK, 'left', 280);
 
 	const labelX = RIGHT - 110;
 	text('Fecha', labelX, clientTop + 10, 10, bold, MUTED, 'right');

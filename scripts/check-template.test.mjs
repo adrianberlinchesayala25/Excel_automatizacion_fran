@@ -21,18 +21,18 @@ test('invoice values replace template data and preserve each target cell style',
 	const template = await readFile(new URL('../src/data/plantilla.xlsx', import.meta.url));
 	const original = await XlsxPopulate.fromDataAsync(template);
 	const originalSheet = original.sheet(0);
-	const targets = ['J8', 'J11', 'C11', 'C12', 'C13', 'C17', 'C21', 'J17', 'J34', 'J36'];
+	const targets = ['J8', 'J11', 'C11', 'C12', 'C13', 'C14', 'C17', 'C21', 'J17', 'J34', 'J36'];
 	const styleKeys = ['bold', 'italic', 'fontSize', 'fontFamily', 'horizontalAlignment', 'verticalAlignment', 'wrapText', 'numberFormat'];
 	const styles = Object.fromEntries(targets.map((address) => [address, originalSheet.cell(address).style(styleKeys)]));
 	const generated = await buildInvoiceWorkbook(template, {
 		invoiceNumber: 'FTEST', date: '05/11/2026', customerName: 'Cliente de prueba', taxId: 'B12345678',
-		address: 'Calle de prueba 1', brand: 'RENAULT', model: 'CAPTUR', modelYear: 2020, registration: '6732-JKM', mileage: '123.456', price: 2500.5, rebu: true,
+		address: 'Calle de prueba 1', city: 'Alcalá de Henares', province: 'Madrid', brand: 'RENAULT', model: 'CAPTUR', modelYear: 2020, registration: '6732-JKM', mileage: '123.456', price: 2500.5, rebu: true,
 	});
 	const result = await XlsxPopulate.fromDataAsync(generated);
 	const sheet = result.sheet(0);
 	const expected = {
 		J8: 'FTEST', J11: '05/11/2026', C11: 'Cliente de prueba', C12: 'B12345678',
-		C13: 'Calle de prueba 1', C17: 'RENAULT CAPTUR AÑO 2020 MATRICULA 6732-JKM', C21: 'KILOMETRAJE 123.456KM',
+		C13: 'Calle de prueba 1', C14: 'ALCALÁ DE HENARES(MADRID)', C17: 'RENAULT CAPTUR AÑO 2020 MATRICULA 6732-JKM', C21: 'KILOMETRAJE 123.456KM',
 		J17: 2500.5, J34: 2500.5, J36: 2500.5,
 	};
 	for (const [address, value] of Object.entries(expected)) {
@@ -53,7 +53,7 @@ test('non-REBU invoices take the price as the base and add 21% VAT', async () =>
 	const template = await readFile(new URL('../src/data/plantilla.xlsx', import.meta.url));
 	const generated = await buildInvoiceWorkbook(template, {
 		invoiceNumber: 'F1064', date: '07/11/2026', customerName: 'Cliente de prueba', taxId: '00000000-T',
-		address: 'Calle de prueba 1', brand: 'BMW', model: '740D', modelYear: 2018, registration: '7816-KCB', mileage: '230.000', price: 21500, rebu: false,
+		address: 'Calle de prueba 1', city: 'Toledo', province: 'Toledo', brand: 'BMW', model: '740D', modelYear: 2018, registration: '7816-KCB', mileage: '230.000', price: 21500, rebu: false,
 	});
 	const sheet = (await XlsxPopulate.fromDataAsync(generated)).sheet(0);
 	assert.equal(sheet.cell('J17').value(), 26015);
@@ -61,6 +61,7 @@ test('non-REBU invoices take the price as the base and add 21% VAT', async () =>
 	assert.equal(sheet.cell('J35').value(), 4515);
 	assert.equal(sheet.cell('J36').value(), 26015);
 	assert.equal(sheet.cell('C31').value(), 'VEHICULO CARECE DE GARANTIA');
+	assert.equal(sheet.cell('C14').value(), 'TOLEDO(TOLEDO)');
 	assert.deepEqual(addVat(17768.59), { base: 17768.59, vat: 3731.4, total: 21499.99 });
 	for (const price of [0.01, 1, 99.99, 6100, 12345.67, 99999.99]) {
 		const { base, vat, total } = addVat(price);
@@ -157,7 +158,7 @@ test('Google Drive upload retries a network failure once and explains a revoked 
 test('invoice PDF is a single A4 page for both tax regimes, even with characters outside WinAnsi', async () => {
 	const base = {
 		invoiceNumber: 'FTEST', date: '05/11/2026', customerName: 'Łódź Ñandú ✓ '.repeat(10), taxId: 'B12345678',
-		address: 'X'.repeat(180), brand: 'RENAULT', model: 'CAPTUR', modelYear: 2020, registration: '6732-JKM', mileage: '123.456', price: 6100,
+		address: 'X'.repeat(180), city: 'Y'.repeat(60), province: 'Z'.repeat(60), brand: 'RENAULT', model: 'CAPTUR', modelYear: 2020, registration: '6732-JKM', mileage: '123.456', price: 6100,
 	};
 	for (const rebu of [true, false]) {
 		const bytes = await buildInvoicePdf({ ...base, rebu });

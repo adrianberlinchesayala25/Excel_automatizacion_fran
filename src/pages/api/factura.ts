@@ -74,6 +74,8 @@ export const POST: APIRoute = async ({ request }) => {
 		const customerName = text(data.customerName, 'cliente', 120);
 		const taxId = text(data.taxId, 'CIF / NIF', 32);
 		const address = text(data.address, 'dirección', 180);
+		const city = text(data.city, 'ciudad', 60);
+		const province = text(data.province, 'provincia', 60);
 		const brand = text(data.brand, 'marca', 60);
 		const model = text(data.model, 'modelo', 80);
 		const modelYearValue = text(data.modelYear, 'año del vehículo', 4);
@@ -95,6 +97,8 @@ export const POST: APIRoute = async ({ request }) => {
 			customerName,
 			taxId,
 			address,
+			city,
+			province,
 			brand,
 			model,
 			modelYear,

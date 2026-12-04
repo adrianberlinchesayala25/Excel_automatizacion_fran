@@ -7,6 +7,8 @@ export interface InvoiceWorkbookData {
 	customerName: string;
 	taxId: string;
 	address: string;
+	city: string;
+	province: string;
 	brand: string;
 	model: string;
 	modelYear: number;
@@ -26,6 +28,11 @@ export function addVat(base: number) {
 	return { base: baseCents / 100, vat: vatCents / 100, total: (baseCents + vatCents) / 100 };
 }
 
+/** Línea de localidad bajo la dirección del cliente, con el formato de la plantilla: "CIUDAD(PROVINCIA)". */
+export function clientLocation(invoice: Pick<InvoiceWorkbookData, 'city' | 'province'>) {
+	return `${invoice.city.toLocaleUpperCase('es-ES')}(${invoice.province.toLocaleUpperCase('es-ES')})`;
+}
+
 export async function buildInvoiceWorkbook(template: Buffer, invoice: InvoiceWorkbookData) {
 	const workbook = await XlsxPopulate.fromDataAsync(template);
 	const sheet = workbook.sheet(0);
@@ -34,6 +41,7 @@ export async function buildInvoiceWorkbook(template: Buffer, invoice: InvoiceWor
 	sheet.cell('C11').value(invoice.customerName);
 	sheet.cell('C12').value(invoice.taxId);
 	sheet.cell('C13').value(invoice.address);
+	sheet.cell('C14').value(clientLocation(invoice));
 	sheet.cell('C17').value(`${invoice.brand} ${invoice.model} AÑO ${invoice.modelYear} MATRICULA ${invoice.registration}`);
 	sheet.cell('C21').value(`KILOMETRAJE ${invoice.mileage}KM`);
 	if (invoice.rebu) {
