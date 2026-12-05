@@ -66,8 +66,8 @@ import Layout from '../layouts/Layout.astro';
 						<div class="input-suffix"><input name="price" type="number" min="0.01" max="100000000" step="0.01" required inputmode="decimal" placeholder="0,00" /><span>EUR</span></div>
 					</label>
 					<div class="field" data-vat-total hidden>
-						<span>Total con IVA 21%</span>
-						<output class="vat-total" aria-live="polite"><strong data-vat-total-amount>—</strong><small data-vat-amount></small></output>
+						<span>Precio base (sin IVA)</span>
+						<output class="vat-total" aria-live="polite"><strong data-vat-base-amount>—</strong><small data-vat-amount></small></output>
 					</div>
 				</div>
 				<div class="form-actions">
@@ -154,11 +154,11 @@ import Layout from '../layouts/Layout.astro';
 		return form?.querySelector<HTMLInputElement>('[name="taxRegime"]:checked')?.value === 'iva';
 	}
 
-	/** Misma cuenta que el servidor: IVA = base × 21 % redondeado al céntimo; total = base + IVA. */
-	function addVat(base: number) {
-		const baseCents = Math.round(base * 100);
-		const vatCents = Math.round(baseCents * 0.21);
-		return { base: baseCents / 100, vat: vatCents / 100, total: (baseCents + vatCents) / 100 };
+	/** Misma cuenta que el servidor: base = total / 1,21 redondeada al céntimo; IVA = total − base. */
+	function splitVat(total: number) {
+		const totalCents = Math.round(total * 100);
+		const baseCents = Math.round(totalCents / 1.21);
+		return { base: baseCents / 100, vat: (totalCents - baseCents) / 100, total: totalCents / 100 };
 	}
 
 	function currentPrice() {
@@ -169,14 +169,14 @@ import Layout from '../layouts/Layout.astro';
 		const withVat = isVatSelected();
 		const label = document.querySelector<HTMLElement>('[data-price-label]');
 		const box = document.querySelector<HTMLElement>('[data-vat-total]');
-		const totalOut = document.querySelector<HTMLElement>('[data-vat-total-amount]');
+		const baseOut = document.querySelector<HTMLElement>('[data-vat-base-amount]');
 		const vatOut = document.querySelector<HTMLElement>('[data-vat-amount]');
-		if (label) label.textContent = withVat ? 'Precio base (sin IVA)' : 'Precio';
+		if (label) label.textContent = withVat ? 'Precio total (con IVA 21%)' : 'Precio';
 		if (box) box.hidden = !withVat;
 		const price = currentPrice();
 		const valid = Number.isFinite(price) && price > 0;
-		const { vat, total } = addVat(valid ? price : 0);
-		if (totalOut) totalOut.textContent = valid ? euros.format(total) : '—';
+		const { base, vat } = splitVat(valid ? price : 0);
+		if (baseOut) baseOut.textContent = valid ? euros.format(base) : '—';
 		if (vatOut) vatOut.textContent = valid ? `IVA ${euros.format(vat)}` : '';
 	}
 
@@ -228,7 +228,7 @@ import Layout from '../layouts/Layout.astro';
 			const withVat = isVatSelected();
 			for (const row of dialog.querySelectorAll<HTMLElement>('[data-vat-row]')) row.hidden = !withVat;
 			if (withVat) {
-				const amounts = addVat(Number(values.price));
+				const amounts = splitVat(Number(values.price));
 				const outputs: Record<string, number> = { vatBase: amounts.base, vatAmount: amounts.vat, price: amounts.total };
 				for (const [key, amount] of Object.entries(outputs)) {
 					const output = dialog.querySelector<HTMLElement>(`[data-review="${key}"]`);

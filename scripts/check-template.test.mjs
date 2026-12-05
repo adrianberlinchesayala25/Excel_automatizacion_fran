@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import JSZip from 'jszip';
 import XlsxPopulate from 'xlsx-populate';
-import { buildInvoiceWorkbook, addVat } from '../src/lib/invoice-workbook.ts';
+import { buildInvoiceWorkbook, splitVat } from '../src/lib/invoice-workbook.ts';
 import { buildInvoicePdf } from '../src/lib/invoice-pdf.ts';
 import { PDFDocument } from 'pdf-lib';
 import {
@@ -49,11 +49,11 @@ test('invoice values replace template data and preserve each target cell style',
 	assert.equal(sheet.cell('C31').value(), 'VEHICULO SUJETO A REBU CARECE DE GARANTIA');
 });
 
-test('non-REBU invoices take the price as the base and add 21% VAT', async () => {
+test('non-REBU invoices take the price as the total with 21% VAT and split out the base', async () => {
 	const template = await readFile(new URL('../src/data/plantilla.xlsx', import.meta.url));
 	const generated = await buildInvoiceWorkbook(template, {
 		invoiceNumber: 'F1064', date: '07/11/2026', customerName: 'Cliente de prueba', taxId: '00000000-T',
-		address: 'Calle de prueba 1', city: 'Toledo', province: 'Toledo', brand: 'BMW', model: '740D', modelYear: 2018, registration: '7816-KCB', mileage: '230.000', price: 21500, rebu: false,
+		address: 'Calle de prueba 1', city: 'Toledo', province: 'Toledo', brand: 'BMW', model: '740D', modelYear: 2018, registration: '7816-KCB', mileage: '230.000', price: 26015, rebu: false,
 	});
 	const sheet = (await XlsxPopulate.fromDataAsync(generated)).sheet(0);
 	assert.equal(sheet.cell('J17').value(), 26015);
@@ -62,10 +62,13 @@ test('non-REBU invoices take the price as the base and add 21% VAT', async () =>
 	assert.equal(sheet.cell('J36').value(), 26015);
 	assert.equal(sheet.cell('C31').value(), 'VEHICULO CARECE DE GARANTIA');
 	assert.equal(sheet.cell('C14').value(), 'TOLEDO(TOLEDO)');
-	assert.deepEqual(addVat(17768.59), { base: 17768.59, vat: 3731.4, total: 21499.99 });
+	assert.deepEqual(splitVat(21499.99), { base: 17768.59, vat: 3731.4, total: 21499.99 });
+	assert.deepEqual(splitVat(12100), { base: 10000, vat: 2100, total: 12100 });
 	for (const price of [0.01, 1, 99.99, 6100, 12345.67, 99999.99]) {
-		const { base, vat, total } = addVat(price);
+		const { base, vat, total } = splitVat(price);
+		assert.equal(total, price, `${price} keeps the total typed`);
 		assert.equal(Math.round((base + vat) * 100), Math.round(total * 100), `${price} adds up`);
+		assert.ok(Math.abs(Math.round(vat * 100) - Math.round(base * 100) * 0.21) <= 1, `${price} VAT is 21% of the base`);
 	}
 });
 

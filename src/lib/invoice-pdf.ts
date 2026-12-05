@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
-import { addVat, clientLocation, type InvoiceWorkbookData } from './invoice-workbook.ts';
+import { splitVat, clientLocation, type InvoiceWorkbookData } from './invoice-workbook.ts';
 
 /** Datos fijos del emisor, igual que en la plantilla Excel. */
 const ISSUER = ['AV.MADRID 23 PLANTA 1 PUERTA 11', '28695 NAVAS DEL REY', 'MADRID', 'B87769584'];
@@ -83,7 +83,7 @@ export async function buildInvoicePdf(invoice: InvoiceWorkbookData) {
 	const headings = ['Cantidad', 'Descripción', 'Precio unitario', 'TOTAL'];
 	headings.forEach((heading, index) => text(heading, (columns[index] + columns[index + 1]) / 2, tableTop + 7, 9, bold, INK, 'center'));
 
-	const amounts = invoice.rebu ? { base: invoice.price, vat: undefined, total: invoice.price } : addVat(invoice.price);
+	const amounts = invoice.rebu ? { base: invoice.price, vat: undefined, total: invoice.price } : splitVat(invoice.price);
 	const descriptionWidth = columns[2] - columns[1] - 12;
 	let rowTop = tableTop + headerHeight + 10;
 	text('1', (columns[0] + columns[1]) / 2, rowTop, 10, regular, INK, 'center');
